@@ -1,16 +1,36 @@
-{% extends "base.html" %}
-{% from "macros.html" import pole %}
-
-{% block tytul %}Nowy raport{% endblock %}
-
-{% block tresc %}
-<h1>Nowy raport</h1>
-<form method="post" novalidate>
-    {{ formularz.hidden_tag() }}
-    {{ pole(formularz.rok) }}
-    {{ pole(formularz.region) }}
-    {{ pole(formularz.szczegoly) }}
-    {{ pole(formularz.uwagi) }}
-    {{ formularz.zapisz() }}
-</form>
-{% endblock %}
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <title>Nowy raport</title>
+</head>
+<body>
+  {% include "partials/navigation.html" %}
+  <main>
+    <h1>Nowy raport</h1>
+    <form method="post">
+      {{ formularz.hidden_tag() }}
+      <div>
+        {{ formularz.rok.label }}
+        {{ formularz.rok() }}
+        {% for err in formularz.rok.errors %}<span>{{ err }}</span>{% endfor %}
+      </div>
+      <div>
+        {{ formularz.region.label }}
+        {{ formularz.region() }}
+        {% for err in formularz.region.errors %}<span>{{ err }}</span>{% endfor %}
+      </div>
+      <div>
+        {{ formularz.uwagi.label }}
+        {{ formularz.uwagi() }}
+        {% for err in formularz.uwagi.errors %}<span>{{ err }}</span>{% endfor %}
+      </div>
+      <div>
+        {{ formularz.szczegoly() }}
+        {{ formularz.szczegoly.label }}
+      </div>
+      <button type="submit">Zapisz raport</button>
+    </form>
+  </main>
+</body>
+</html>

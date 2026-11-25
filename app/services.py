@@ -4,11 +4,11 @@ from decimal import Decimal, InvalidOperation
 import io
 
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 
 from .extensions import db
-from .models import Zamowienie
+from .models import Raport, Zamowienie
 
-_RAPORTY = []
 WYMAGANE_KOLUMNY = {"data", "region", "przychod", "koszt"}
 
 
@@ -16,6 +16,17 @@ def _zaokrąglij_marze(przychod, koszt):
     if przychod == 0:
         return Decimal("0")
     return ((przychod - koszt) / przychod).quantize(Decimal("0.0001"))
+
+
+def _raport_na_slownik(raport):
+    return {
+        "id": raport.id,
+        "rok": raport.rok,
+        "region": raport.region,
+        "uwagi": raport.uwagi or "",
+        "szczegoly": bool(raport.szczegoly),
+        "utworzono": raport.utworzono.isoformat() if raport.utworzono else None,
+    }
 
 
 def wczytaj_zamowienia(sciezka):
@@ -103,18 +114,37 @@ def zestawienie_regionow():
     return wynik
 
 
-def zapisz_raport(rok, region, uwagi=""):
-    rekord = {"rok": int(rok), "region": str(region), "uwagi": str(uwagi)}
-    _RAPORTY.append(rekord)
+def zapisz_raport(rok, region, uwagi="", szczegoly=False):
+    rekord = Raport(
+        rok=int(rok),
+        region=str(region),
+        uwagi=str(uwagi or ""),
+        szczegoly=bool(szczegoly),
+    )
+    db.session.add(rekord)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return None
     return rekord
 
 
-def raporty_roku(rok):
-    return [r for r in _RAPORTY if r["rok"] == int(rok)]
-
-
 def wykaz_raportow():
-    return list(_RAPORTY)
+    raporty = (
+        Raport.query.order_by(Raport.rok.desc(), Raport.region.asc(), Raport.id.desc())
+        .all()
+    )
+    return [_raport_na_slownik(r) for r in raporty]
+
+
+def raporty_roku(rok):
+    raporty = (
+        Raport.query.filter_by(rok=int(rok))
+        .order_by(Raport.region.asc(), Raport.id.desc())
+        .all()
+    )
+    return [_raport_na_slownik(r) for r in raporty]
 
 
 def wczytaj_zbior(strumien):

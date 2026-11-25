@@ -30,7 +30,12 @@ ROK_DOMYSLNY = 2026
 
 @panel_bp.get("/")
 def index():
-    return "Panel wskaźników"
+    return render_template(
+        "index.html",
+        liczba_raportow=len(wykaz_raportow()),
+        zestawienie=zestawienie_regionow(),
+        dzisiaj=date.today(),
+    )
 
 
 @panel_bp.get("/kpi")
@@ -75,10 +80,12 @@ def region(kod):
 @panel_bp.get("/raporty/", defaults={"rok": ROK_DOMYSLNY})
 @panel_bp.get("/raporty/<int(min=2020, max=2030):rok>")
 def raport(rok):
+    zapisane = raporty_roku(rok)
     return render_template(
         "report.html",
         rok=rok,
-        zapisane=raporty_roku(rok),
+        zapisane=zapisane,
+        liczba_raportow=len(wykaz_raportow()),
     )
 
 
@@ -87,14 +94,22 @@ def nowy_raport():
     istniejace = {(r["rok"], r["region"]) for r in wykaz_raportow()}
 
     formularz = RaportForm(istniejace=istniejace)
-    formularz.region.choices = [(r, r) for r in dostepne_regiony()]
+    regiony = dostepne_regiony()
+    formularz.region.choices = [(r, r) for r in regiony] if regiony else [("PL", "PL"), ("DE", "DE"), ("CZ", "CZ")]
 
     if formularz.validate_on_submit():
-        zapisz_raport(
+        utworzony = zapisz_raport(
             formularz.rok.data,
             formularz.region.data,
             formularz.uwagi.data or "",
+            szczegoly=bool(formularz.szczegoly.data),
         )
+        if utworzony is None:
+            komunikat = f"Raport dla roku {formularz.rok.data} i regionu {formularz.region.data} już istnieje."
+            formularz.region.errors.append(komunikat)
+            flash(komunikat, "error")
+            return render_template("new_report.html", formularz=formularz), 422
+
         flash(f"Raport za rok {formularz.rok.data} zapisany", "success")
         return redirect(url_for("panel.raport", rok=formularz.rok.data), 303)
 

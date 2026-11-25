@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Date, ForeignKey, Numeric, String, UniqueConstraint, func
+from sqlalchemy import Boolean, Date, ForeignKey, Numeric, String, UniqueConstraint, false, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .extensions import db
@@ -21,6 +21,12 @@ class Raport(db.Model):
         nullable=False,
     )
     uwagi: Mapped[str | None] = mapped_column(String)
+    szczegoly: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=false(),
+    )
 
     zamowienia: Mapped[list["Zamowienie"]] = relationship(
         back_populates="raport"
