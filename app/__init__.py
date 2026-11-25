@@ -1,13 +1,19 @@
 from datetime import date
 import logging
 import time
+
 from flask import Flask, g
 from flask_wtf.csrf import CSRFProtect
-from .config import KONFIGURACJE
+
 from app.converters import RegionConverter
 from app.errors import zarejestruj_obsluge_bledow
 from app.filters import zarejestruj_filtry
 from app.services import dostepne_regiony
+
+from . import models  # noqa: F401
+from .commands import zarejestruj_polecenia
+from .config import KONFIGURACJE
+from .extensions import db, migrate
 
 csrf = CSRFProtect()
 
@@ -16,6 +22,10 @@ def create_app(nazwa_konfiguracji="rozwojowa"):
     app = Flask(__name__)
     app.config.from_object(KONFIGURACJE[nazwa_konfiguracji])
     app.logger.setLevel(logging.INFO)
+
+    db.init_app(app)
+    migrate.init_app(app, db, render_as_batch=True)
+    zarejestruj_polecenia(app)
 
     from .routes_api import api_bp
     from .routes_panel import panel_bp
@@ -47,7 +57,7 @@ def create_app(nazwa_konfiguracji="rozwojowa"):
     @app.context_processor
     def dane_wspolne():
         return {
-            "regiony": dostepne_regiony(app.config["SCIEZKA_DANYCH"]),
+            "regiony": dostepne_regiony(),
             "rok_biezacy": date.today().year,
         }
 

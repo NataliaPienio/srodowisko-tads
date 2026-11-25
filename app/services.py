@@ -1,7 +1,14 @@
 import csv
+from datetime import date
+from decimal import Decimal, InvalidOperation
 import io
 
+from .extensions import db
+from .models import Zamowienie
+
 _RAPORTY = []
+WYMAGANE_KOLUMNY = {"data", "region", "przychod", "koszt"}
+
 
 def wczytaj_zamowienia(sciezka):
     zamowienia = []
@@ -47,9 +54,12 @@ def policz_wskazniki(sciezka, region=None, rok=None):
         "koszt": koszt,
         "marza": marza,
     }
+
+
 def zestawienie_regionow(sciezka):
     regiony = dostepne_regiony(sciezka)
     return [policz_wskazniki(sciezka, region=r) for r in regiony]
+
 
 def zapisz_raport(rok, region, uwagi=""):
     rekord = {"rok": int(rok), "region": str(region), "uwagi": str(uwagi)}
@@ -64,17 +74,44 @@ def raporty_roku(rok):
 def wykaz_raportow():
     return list(_RAPORTY)
 
+
 def wczytaj_zbior(strumien):
-    # Odczyt bajtów i dekodowanie UTF-8 (błąd automatycznie rzuci UnicodeDecodeError, który dziedziczy po ValueError)
     zawartosc = strumien.read().decode("utf-8")
-    
     czytnik = csv.DictReader(io.StringIO(zawartosc))
-    wymagane = {"data", "region", "przychod", "koszt"}
-    obecne = set(czytnik.fieldnames or [])
-    brakujace = sorted(wymagane - obecne)
-    
-    if brakujace:
-        raise ValueError(f"brak kolumn: {', '.join(brakujace)}")
-        
-    wiersze = list(czytnik)
-    return len(wiersze)
+
+    brak = WYMAGANE_KOLUMNY - set(czytnik.fieldnames or [])
+    if brak:
+        raise ValueError("brak kolumn: " + ", ".join(sorted(brak)))
+
+    zapisane = 0
+    numer = 1
+    try:
+        for numer, w in enumerate(czytnik, start=2):
+            w_clean = {
+                (k.strip() if k else k): (v.strip() if isinstance(v, str) else v)
+                for k, v in w.items()
+            }
+            data_zamowienia = date.fromisoformat(w_clean["data"])
+            region = w_clean["region"]
+            if not region:
+                raise ValueError("brak regionu")
+            przychod = Decimal(w_clean["przychod"])
+            koszt = Decimal(w_clean["koszt"])
+            if przychod.is_nan() or przychod.is_infinite() or koszt.is_nan() or koszt.is_infinite():
+                raise InvalidOperation("niepoprawna liczba")
+
+            zamowienie = Zamowienie(
+                data=data_zamowienia,
+                region=region,
+                przychod=przychod,
+                koszt=koszt,
+            )
+            db.session.add(zamowienie)
+            zapisane += 1
+
+        db.session.commit()
+    except (ValueError, InvalidOperation, TypeError) as blad:
+        db.session.rollback()
+        raise ValueError(f"wiersz {numer}: niepoprawna data lub liczba") from blad
+
+    return zapisane
