@@ -25,9 +25,9 @@ def _raport_na_slownik(raport):
         "region": raport.region,
         "uwagi": raport.uwagi or "",
         "szczegoly": bool(raport.szczegoly),
+        "autor_id": raport.autor_id,
         "utworzono": raport.utworzono.isoformat() if raport.utworzono else None,
     }
-
 
 def wczytaj_zamowienia(sciezka):
     zamowienia = []
@@ -114,12 +114,13 @@ def zestawienie_regionow():
     return wynik
 
 
-def zapisz_raport(rok, region, uwagi="", szczegoly=False):
+def zapisz_raport(rok, region, uwagi="", szczegoly=False, autor_id=None):
     rekord = Raport(
         rok=int(rok),
         region=str(region),
         uwagi=str(uwagi or ""),
         szczegoly=bool(szczegoly),
+        autor_id=autor_id,
     )
     db.session.add(rekord)
     try:

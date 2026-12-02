@@ -1,5 +1,6 @@
 from decimal import Decimal
 from flask import Blueprint, request, abort, jsonify
+from flask_login import current_user
 from .services import policz_wskazniki, dostepne_regiony, raporty_roku
 from .validators import parametr_int
 
@@ -31,3 +32,8 @@ def kpi():
 def raporty():
     rok = parametr_int("rok", 2020, 2030)
     return jsonify(rok=rok, raporty=_normalizuj_json(raporty_roku(rok)))
+
+@api_bp.before_request
+def wymagaj_logowania_api():
+    if not current_user.is_authenticated:
+        return jsonify(blad="Wymagane logowanie", kod=401), 401

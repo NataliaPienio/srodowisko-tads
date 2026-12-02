@@ -6,4 +6,15 @@
 {% block tresc %}
   <h1>Raport za rok {{ rok }}</h1>
   <p>Zapisane raporty: {{ zapisane | length }}</p>
+  {% if zapisane %}
+    <ul>
+      {% for r in zapisane %}
+        <li>
+          <a href="{{ url_for('panel.szczegoly_raportu', raport_id=r.id) }}">
+            {{ r.rok }} — {{ r.region }}
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
 {% endblock %}

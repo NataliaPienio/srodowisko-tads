@@ -13,7 +13,7 @@ from app.services import dostepne_regiony
 from . import models  # noqa: F401
 from .commands import zarejestruj_polecenia
 from .config import KONFIGURACJE
-from .extensions import db, migrate
+from .extensions import db, login_manager, migrate
 
 csrf = CSRFProtect()
 
@@ -24,9 +24,11 @@ def create_app(nazwa_konfiguracji="rozwojowa"):
     app.logger.setLevel(logging.INFO)
 
     db.init_app(app)
+    login_manager.init_app(app)
     migrate.init_app(app, db, render_as_batch=True)
     zarejestruj_polecenia(app)
 
+    from .auth import auth_bp
     from .routes_api import api_bp
     from .routes_panel import panel_bp
 
@@ -63,6 +65,7 @@ def create_app(nazwa_konfiguracji="rozwojowa"):
 
     # Rejestracja blueprintów (w tym wersja v2 pod przedrostkiem /api/v2)
     app.register_blueprint(panel_bp)
+    app.register_blueprint(auth_bp)
     app.register_blueprint(api_bp, url_prefix="/api")
     app.register_blueprint(api_bp, url_prefix="/api/v2", name="api_v2")
 

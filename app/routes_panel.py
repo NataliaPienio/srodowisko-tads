@@ -10,9 +10,13 @@ from flask import (
     request,
     url_for,
 )
+from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
+from .auth import rola_wymagana
+from .extensions import db
 from .forms import FiltrForm, RaportForm, ZbiorForm
+from .models import Raport
 from .services import (
     dostepne_regiony,
     policz_wskazniki,
@@ -28,17 +32,25 @@ panel_bp = Blueprint("panel", __name__)
 ROK_DOMYSLNY = 2026
 
 
+def _sprawdz_dostep_do_raportu(rekord):
+    if rekord is None:
+        abort(404)
+    if not current_user.ma_role("kierownik") and rekord.autor_id != current_user.id:
+        abort(404)
+
+
 @panel_bp.get("/")
 def index():
     return render_template(
         "index.html",
-        liczba_raportow=len(wykaz_raportow()),
-        zestawienie=zestawienie_regionow(),
+        liczba_raportow=len(wykaz_raportow()) if current_user.is_authenticated else 0,
+        zestawienie=zestawienie_regionow() if current_user.is_authenticated else [],
         dzisiaj=date.today(),
     )
 
 
 @panel_bp.get("/kpi")
+@login_required
 def kpi():
     formularz = FiltrForm(request.args)
     formularz.region.choices = [("", "wszystkie")] + [(r, r) for r in dostepne_regiony()]
@@ -63,6 +75,7 @@ def kpi():
 
 
 @panel_bp.get("/regiony/<region:kod>")
+@login_required
 def region(kod):
     if kod not in dostepne_regiony():
         abort(404, description=f"Nieznany region: {kod}")
@@ -79,6 +92,7 @@ def region(kod):
 
 @panel_bp.get("/raporty/", defaults={"rok": ROK_DOMYSLNY})
 @panel_bp.get("/raporty/<int(min=2020, max=2030):rok>")
+@login_required
 def raport(rok):
     zapisane = raporty_roku(rok)
     return render_template(
@@ -89,7 +103,16 @@ def raport(rok):
     )
 
 
+@panel_bp.get("/raporty/<int:raport_id>/szczegoly")
+@login_required
+def szczegoly_raportu(raport_id):
+    rekord = db.session.get(Raport, raport_id)
+    _sprawdz_dostep_do_raportu(rekord)
+    return render_template("report_detail.html", raport=rekord)
+
+
 @panel_bp.route("/raporty/nowy", methods=["GET", "POST"])
+@rola_wymagana("analityk", "kierownik")
 def nowy_raport():
     istniejace = {(r["rok"], r["region"]) for r in wykaz_raportow()}
 
@@ -103,6 +126,7 @@ def nowy_raport():
             formularz.region.data,
             formularz.uwagi.data or "",
             szczegoly=bool(formularz.szczegoly.data),
+            autor_id=current_user.id,
         )
         if utworzony is None:
             komunikat = f"Raport dla roku {formularz.rok.data} i regionu {formularz.region.data} już istnieje."
@@ -123,6 +147,7 @@ def stary_panel():
 
 
 @panel_bp.route("/wczytaj", methods=["GET", "POST"])
+@rola_wymagana("kierownik")
 def wczytaj():
     formularz = ZbiorForm()
     if formularz.validate_on_submit():
